@@ -6,9 +6,26 @@ from homeassistant.config_entries import SOURCE_BLUETOOTH
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 
-from custom_components.withings_local.const import BODY_MODEL_ID, BODY_SMART_MODEL_ID, CONF_KL, CONF_MODEL_ID, DOMAIN
+from custom_components.withings_local.const import (
+    BODY_MODEL_ID,
+    BODY_PLUS_MODEL_ID,
+    BODY_SMART_MODEL_ID,
+    CONF_KL,
+    CONF_MODEL_ID,
+    DOMAIN,
+)
 
-from .conftest import ADDRESS, TEST_KL, WBS06_ADDRESS, WBS06_IDENTITY, WBS06_UUID, service_info
+from .conftest import (
+    ADDRESS,
+    TEST_KL,
+    WBS05_ADDRESS,
+    WBS05_IDENTITY,
+    WBS05_UUID,
+    WBS06_ADDRESS,
+    WBS06_IDENTITY,
+    WBS06_UUID,
+    service_info,
+)
 
 FETCH = "custom_components.withings_local.config_flow.fetch_kl"
 
@@ -114,6 +131,42 @@ async def test_wbs06_initial_discovery_creates_entry_after_native_classic_pair(h
         "address": WBS06_ADDRESS, CONF_KL: TEST_KL, CONF_MODEL_ID: BODY_MODEL_ID,
     }
     assert result["result"].unique_id == WBS06_ADDRESS.lower()
+
+
+async def test_wbs05_initial_discovery_creates_entry_after_native_classic_pair(hass: HomeAssistant, mock_bluetooth) -> None:
+    """Body+ (model 5) takes the same Classic pairing path as Body (model 7)."""
+    info = service_info(name="Body+ 32", address=WBS05_ADDRESS, uuid=WBS05_UUID)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_BLUETOOTH}, data=info
+    )
+    assert result["step_id"] == "bluetooth_confirm"
+    assert result["description_placeholders"] == {"name": "Body+ 32"}
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "login"})
+    creds = {"email": "user@example.com", "password": "test-password"}
+    with patch(FETCH, return_value=(TEST_KL, {})) as fetch:
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], creds)
+    fetch.assert_awaited_once_with(
+        hass, creds["email"], creds["password"], WBS05_ADDRESS, BODY_PLUS_MODEL_ID, WBS05_IDENTITY
+    )
+    assert result["step_id"] == "pair"
+    pairer = FakeClassicSession()
+    with patch("custom_components.withings_local.async_setup_entry", return_value=True):
+        result = await _run_pair_now(hass, result, _pairing_patches(pairer, wbs05=True))
+        if result["type"] is not FlowResultType.CREATE_ENTRY:
+            result = await hass.config_entries.flow.async_configure(result["flow_id"])
+    assert pairer.calls == 1
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"] == {
+        "address": WBS05_ADDRESS, CONF_KL: TEST_KL, CONF_MODEL_ID: BODY_PLUS_MODEL_ID,
+    }
+    assert result["result"].unique_id == WBS05_ADDRESS.lower()
+
+
+async def test_wbs05_discovery_without_name(hass: HomeAssistant, mock_bluetooth) -> None:
+    info = service_info(name=WBS05_ADDRESS, address=WBS05_ADDRESS, uuid=WBS05_UUID)
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_BLUETOOTH}, data=info)
+    assert result["description_placeholders"] == {"name": "Body+"}
 
 
 async def test_wbs06_discovery_without_name(hass: HomeAssistant, mock_bluetooth) -> None:
@@ -266,19 +319,24 @@ async def _to_pair_menu(hass):
     return await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_KL: TEST_KL})
 
 
-def _pairing_patches(session=None, never_advertise=False, path_error=None, wbs06=False):
-    from .conftest import SETUP_UUID, WBS06_SETUP_UUID
+def _pairing_patches(session=None, never_advertise=False, path_error=None, wbs06=False, wbs05=False):
+    from .conftest import SETUP_UUID, WBS05_SETUP_UUID, WBS06_SETUP_UUID
 
-    def fake_register(hass, callback, address):
+    classic = wbs06 or wbs05
+    name, address, uuid, setup_uuid = (
+        ("Body+ 32", WBS05_ADDRESS, WBS05_UUID, WBS05_SETUP_UUID)
+        if wbs05
+        else ("Body 5E", WBS06_ADDRESS, WBS06_UUID, WBS06_SETUP_UUID)
+    )
+
+    def fake_register(hass, callback, address_):
         """Like HA's every-advertisement callback: fires for unchanged data too."""
         if not never_advertise:
-            weigh_in = service_info(
-                name="Body 5E", address=WBS06_ADDRESS, uuid=WBS06_UUID,
-            ) if wbs06 else service_info()
+            weigh_in = service_info(name=name, address=address, uuid=uuid) if classic else service_info()
             weigh_in.time = 1e12
             setup = service_info(
-                name="Body 5E", address=WBS06_ADDRESS, uuid=WBS06_SETUP_UUID, mfr=b"\x00\x00\x00\x00",
-            ) if wbs06 else service_info(uuid=SETUP_UUID, mfr=b"\x00\x00\x00\x00")
+                name=name, address=address, uuid=setup_uuid, mfr=b"\x00\x00\x00\x00",
+            ) if classic else service_info(uuid=SETUP_UUID, mfr=b"\x00\x00\x00\x00")
             setup.time = 1e12
             hass.loop.call_soon(callback, weigh_in)  # ignored: not setup mode
             hass.loop.call_soon(callback, setup)  # accepted
@@ -287,15 +345,19 @@ def _pairing_patches(session=None, never_advertise=False, path_error=None, wbs06
     path = patch(
         "custom_components.withings_local.config_flow.device_path",
         side_effect=path_error,
-        return_value="/org/bluez/hci0/dev_02_00_00_00_56_5F" if wbs06 else "/org/bluez/hci0/dev_00_11_22_33_44_55",
+        return_value=(
+            "/org/bluez/hci0/dev_02_00_00_00_05_33" if wbs05
+            else "/org/bluez/hci0/dev_02_00_00_00_56_5F" if wbs06
+            else "/org/bluez/hci0/dev_00_11_22_33_44_55"
+        ),
     )
     return (
         patch("custom_components.withings_local.config_flow.bluetooth.async_register_advertisement_callback", fake_register),
         path,
         patch(
             "custom_components.withings_local.config_flow.ClassicPairingSession"
-            if wbs06 else "custom_components.withings_local.config_flow.PairingSession",
-            return_value=session or (FakeClassicSession() if wbs06 else FakeSession()),
+            if classic else "custom_components.withings_local.config_flow.PairingSession",
+            return_value=session or (FakeClassicSession() if classic else FakeSession()),
         ),
     )
 

@@ -89,7 +89,7 @@
       "not_supported": "This device isn't a supported Withings scale.",
       "reconfigure_successful": "Done. The scale is set up again.",
       "reauth_successful": "Done. The scale is paired again.",
-      "pairing_not_available": "Body (WBS06) requires a local Linux Bluetooth Classic adapter with BlueZ pairing support. Add an adapter and try again."
+      "pairing_not_available": "Body (WBS06) and Body+ (WBS05) require a local Linux Bluetooth Classic adapter with BlueZ pairing support. Add an adapter and try again."
     },
     "progress": {
       "wait_for_scale": "Hold the button under the scale for 3 seconds. When the scale shows a 6-digit code, the next step asks for it.",

@@ -18,7 +18,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH, DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import BODY_MODEL_ID, CONF_USERS, DOMAIN, GUEST_USER_ID, SUPPORTED_MODELS
+from .const import CLASSIC_MODEL_IDS, CONF_USERS, DOMAIN, GUEST_USER_ID, SUPPORTED_MODELS
 from .coordinator import ScaleData, WeighIn, WithingsLocalConfigEntry, WithingsScaleCoordinator
 
 
@@ -123,7 +123,7 @@ SCALE_SENSORS: tuple[ScaleSensorDescription, ...] = (
 
 # A guest weigh-in carries no user ID and only a weight.
 GUEST_SENSOR_KEYS = {"weight", "measured_at"}
-# WBS06 exposes only weight and weigh-in time per user.
+# WBS05 and WBS06 expose only weight and weigh-in time per user.
 BODY_SENSOR_KEYS = GUEST_SENSOR_KEYS
 
 
@@ -149,7 +149,7 @@ async def async_setup_entry(
             for user_id in user_ids
             for d in USER_SENSORS
             if user_id != GUEST_USER_ID or d.key in GUEST_SENSOR_KEYS
-            if coordinator.model_id != BODY_MODEL_ID or d.key in BODY_SENSOR_KEYS
+            if coordinator.model_id not in CLASSIC_MODEL_IDS or d.key in BODY_SENSOR_KEYS
         )
 
     add_users(coordinator.known_users)

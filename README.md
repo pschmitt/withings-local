@@ -1,6 +1,6 @@
 # Withings Local (Bluetooth)
 
-Get the readings from your Withings scale into Home Assistant **over Bluetooth, locally**, without going through the Withings cloud. Body Smart (WBS13), Body Comp (WBS12) and Body (WBS06, also sold as Nokia Body) are supported; other devices aren't supported yet. See [Help add your device](#help-add-your-device).
+Get the readings from your Withings scale into Home Assistant **over Bluetooth, locally**, without going through the Withings cloud. Body Smart (WBS13), Body Comp (WBS12), Body (WBS06, also sold as Nokia Body) and Body+ (WBS05, also sold as Nokia Body+) are supported; other devices aren't supported yet. See [Help add your device](#help-add-your-device).
 
 On Body Smart, step on the scale, and a minute later your weight, body fat, muscle mass and more show up as sensors in Home Assistant, ready for dashboards, history graphs and automations.
 
@@ -16,7 +16,7 @@ One device in Home Assistant for each person who uses the scale, with these sens
 
 Guest weigh-ins go to a separate "Guest" device (weight only). The scale itself also gets a device, showing its battery level and the time of the last sync.
 
-**[Body (WBS06)](docs/wbs06.md):** weight and last weigh-in per user, plus battery and last sync.
+**[Body (WBS06)](docs/wbs06.md)** and **[Body+ (WBS05)](docs/wbs05.md):** weight and last weigh-in per user, plus battery and last sync. Body+ was verified against the protocol on one scale; the full Home Assistant setup is untested on hardware.
 
 **Body Comp (WBS12):** the same sensors as Body Smart, for the values it reports. Tested by one user so far ([#5](https://github.com/pierosavi/withings-local/issues/5)); reports from other setups are welcome there.
 
@@ -24,15 +24,15 @@ Guest weigh-ins go to a separate "Guest" device (weight only). The scale itself 
 
 You need:
 
-- **A Withings Body Smart (WBS13)**, **Body Comp (WBS12)** or **Body (WBS06)**. Other Withings devices aren't supported yet.
+- **A Withings Body Smart (WBS13)**, **Body Comp (WBS12)**, **Body (WBS06)** or **Body+ (WBS05)**. Other Withings devices aren't supported yet.
 - **Home Assistant 2026.10 or newer.**
-- **A Bluetooth adapter on the Home Assistant machine**, within a few meters of the scale. The built-in Bluetooth of a Raspberry Pi works, and so does a USB Bluetooth dongle. Body (WBS06) specifically needs a Bluetooth Classic (BR/EDR) adapter on Linux with BlueZ. ESPHome Bluetooth proxies are *not* enough on their own: pairing needs a local adapter, and WBS06 also needs an incoming Classic connection.
+- **A Bluetooth adapter on the Home Assistant machine**, within a few meters of the scale. The built-in Bluetooth of a Raspberry Pi works, and so does a USB Bluetooth dongle. Body (WBS06) and Body+ (WBS05) specifically need a Bluetooth Classic (BR/EDR) adapter on Linux with BlueZ. ESPHome Bluetooth proxies are *not* enough on their own: pairing needs a local adapter, and WBS05 and WBS06 also need an incoming Classic connection.
 - **[HACS](https://hacs.xyz)** (the Home Assistant Community Store), to install and update the integration. If you don't have it yet, follow the [HACS setup guide](https://hacs.xyz/docs/use/) first.
 - **Your Withings account** (the one you use in the Withings app). Setup uses it once to get your scale's key. Your password is not stored. If you sign in to Withings with an emailed code, set a password for your account first.
 
 ## Step 1: switch the scale to Bluetooth mode
 
-Both Body (WBS06) and Body Smart (WBS13) send readings to Withings over Wi-Fi by default. To receive readings locally, switch the scale to Bluetooth mode:
+Body (WBS06), Body+ (WBS05) and Body Smart (WBS13) send readings to Withings over Wi-Fi by default. To receive readings locally, switch the scale to Bluetooth mode:
 
 1. In the Withings app, open your scale's page.
 2. Tap **Wi-Fi configuration**.
@@ -76,7 +76,7 @@ Copy the `custom_components/withings_local` folder from this repository into the
 
 3. **Pair with the scale.** This only happens once:
    - **Body Smart (WBS13):** hold the button under the scale for **3 seconds**, choose **Pair now** in Home Assistant, then type in the 6-digit code shown on the scale's display. You have about 30 seconds.
-   - **Body (WBS06):** choose **Pair now** in Home Assistant, then hold the button under the scale for **3 seconds**. No code is needed; Home Assistant pairs automatically.
+   - **Body (WBS06)** and **Body+ (WBS05):** choose **Pair now** in Home Assistant, then hold the button under the scale for **3 seconds**. No code is needed; Home Assistant pairs automatically.
    - **Body Comp (WBS12):** choose **Pair now** in Home Assistant, then **briefly press** the button under the scale, and type in the 6-digit code shown on the scale's display.
 
    The scale may then show **"Setup failed"**. That's normal and harmless: the scale expected the Withings app, but if Home Assistant says pairing worked, it is saved. Your next weigh-in confirms it.
@@ -101,7 +101,7 @@ HACS tells you when a new version is out: you'll see an update under **Settings 
 ## How it works
 
 1. After a weigh-in, the scale advertises over Bluetooth for a short time.
-2. Body Smart connects over BLE when Home Assistant polls it. Body (WBS06) initiates a Bluetooth Classic connection to Home Assistant instead.
+2. Body Smart connects over BLE when Home Assistant polls it. Body (WBS06) and Body+ (WBS05) initiate a Bluetooth Classic connection to Home Assistant instead.
 3. Home Assistant proves it knows the scale's key, the scale proves it knows it too, and then Home Assistant reads the stored measurements.
 4. Nothing is deleted from the scale, so the Withings app still syncs the same readings when your phone is nearby.
 
@@ -129,7 +129,7 @@ Wake the device (step on it, or press its button), then search the logs (**Setti
 
    If the GATT dump shows the service `00000000-0000-5749-5448-494e47530000` without a `00000024-…` characteristic, add `--char 00000004` to `probe.py`.
 
-These tools inspect **BLE**. Failure to connect with GATT does not rule out a different transport. On Linux, `bluetoothctl info AA:BB:CC:DD:EE:FF` can show a previously discovered device's Classic Bluetooth services without pairing or changing its configuration. Body (WBS06), for example, synchronizes through incoming RFCOMM rather than GATT. Include the model and transport observations when reporting a new device, but redact its address.
+These tools inspect **BLE**. Failure to connect with GATT does not rule out a different transport. On Linux, `bluetoothctl info AA:BB:CC:DD:EE:FF` can show a previously discovered device's Classic Bluetooth services without pairing or changing its configuration. Body (WBS06) and Body+ (WBS05), for example, synchronize through incoming RFCOMM rather than GATT. Include the model and transport observations when reporting a new device, but redact its address.
 
 Paste the console output, after replacing the device's Bluetooth address (`AA:BB:CC:DD:EE:FF`) and any serial number with `xx`. `probe.py` already hides them, but the scan and the GATT dump print them. Don't attach the files these tools save under `captures/`: they contain identifiers, and they can contain measurements.
 

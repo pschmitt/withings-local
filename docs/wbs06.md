@@ -72,7 +72,7 @@ small internal protocol module, not an external dependency.
 | Scale sensors | Battery, last sync | Battery, last sync |
 | Requires local BR/EDR adapter | Yes | No |
 
-Body+ (WBS05) is different again: [openwithings](https://github.com/totruok/openwithings/blob/main/docs/protocol.md) documents its weight synchronization over BLE GATT despite the scale also advertising a Classic Serial Port service. Do not assume either WBS05 or WBS06 transport applies to other Withings models.
+Body+ (WBS05) uses the same Classic transport as Body; see [its page](wbs05.md). Do not assume this transport applies to other Withings models.
 
 Battery percentage is queried during every authenticated WPP session.
 If that particular query fails, the previous valid battery value is

@@ -22,7 +22,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import format_mac
 from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
 
-from .const import BODY_COMP_MODEL_ID, BODY_MODEL_ID, BODY_SMART_MODEL_ID, CONF_KL, CONF_MODEL_ID, CONF_USERS, DOMAIN, LOCAL_NAME_PREFIX, SUPPORTED_MODELS
+from .const import BODY_COMP_MODEL_ID, BODY_MODEL_ID, BODY_PLUS_MODEL_ID, BODY_SMART_MODEL_ID, CLASSIC_MODEL_IDS, CONF_KL, CONF_MODEL_ID, CONF_USERS, DOMAIN, LOCAL_NAME_PREFIX, SUPPORTED_MODELS
 from .classic_pairing import ClassicPairingSession
 from .coordinator import is_setup_mode
 from .pairing import PairingFailed, PairingSession, PairingUnsupported, device_path
@@ -263,7 +263,7 @@ class WithingsLocalConfigFlow(ConfigFlow, domain=DOMAIN):
             "Home Assistant pairs without a passkey.\n\n"
             "The scale may show 'Setup failed' afterward even when pairing succeeds. "
             "Check for a new weigh-in in Home Assistant to confirm synchronization."
-            if self._model_id == BODY_MODEL_ID
+            if self._model_id in CLASSIC_MODEL_IDS
             else (
                 "1. Choose *Pair now*.\n"
                 "2. **Press the button under the scale briefly.** The scale shows a 6-digit code, "
@@ -293,6 +293,7 @@ class WithingsLocalConfigFlow(ConfigFlow, domain=DOMAIN):
             return self.async_show_progress(
                 step_id="pair_now",
                 progress_action={
+                    BODY_PLUS_MODEL_ID: "wait_for_scale_wbs06",
                     BODY_MODEL_ID: "wait_for_scale_wbs06",
                     BODY_COMP_MODEL_ID: "wait_for_scale_body_comp",
                 }.get(self._model_id, "wait_for_scale"),
@@ -328,7 +329,7 @@ class WithingsLocalConfigFlow(ConfigFlow, domain=DOMAIN):
         """Return True when the scale is already paired (no code needed)."""
         service_info = await self._async_wait_for_setup_mode()
         _LOGGER.info("%s: setup-mode signal received via %s, requesting pairing", self._name, service_info.source)
-        if self._model_id == BODY_MODEL_ID:
+        if self._model_id in CLASSIC_MODEL_IDS:
             # WBS06's actual weigh-in transport is incoming Classic RFCOMM,
             # not GATT. Pair the bearer we need, without touching the LE bond.
             # This method handles adapter state and agent cleanup itself.
@@ -398,11 +399,11 @@ class WithingsLocalConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def async_step_pair_timeout(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """The scale never showed up in setup mode."""
-        options = ["pair_now"] if self._model_id == BODY_MODEL_ID else ["pair_now", "pair_skip"]
+        options = ["pair_now"] if self._model_id in CLASSIC_MODEL_IDS else ["pair_now", "pair_skip"]
         return self.async_show_menu(step_id="pair_timeout", menu_options=options)
 
     async def async_step_pair_failed(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        options = ["pair_now"] if self._model_id == BODY_MODEL_ID else ["pair_now", "pair_skip"]
+        options = ["pair_now"] if self._model_id in CLASSIC_MODEL_IDS else ["pair_now", "pair_skip"]
         return self.async_show_menu(
             step_id="pair_failed",
             menu_options=options,
@@ -411,12 +412,12 @@ class WithingsLocalConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def async_step_pair_unsupported(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Pairing can't be driven here (ESPHome proxy, or not Linux)."""
-        if self._model_id == BODY_MODEL_ID:
+        if self._model_id in CLASSIC_MODEL_IDS:
             return self.async_abort(reason="pairing_not_available")
         return self.async_show_menu(step_id="pair_unsupported", menu_options=["pair_skip"])
 
     async def async_step_pair_skip(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        if self._model_id == BODY_MODEL_ID:
+        if self._model_id in CLASSIC_MODEL_IDS:
             # A BLE bond is not enough for scale-initiated Classic RFCOMM.
             info = self._selected_info
             if info is None or info.address != self._address:

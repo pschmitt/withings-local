@@ -111,6 +111,40 @@ async def test_wbs06_does_not_initiate_le_sync_after_weigh_in(hass, mock_bluetoo
     read.assert_not_called()
 
 
+async def test_wbs05_does_not_initiate_le_sync_after_weigh_in(hass, mock_bluetooth) -> None:
+    """Body+ reads measurements only through incoming Classic RFCOMM, like Body."""
+    from custom_components.withings_local.const import BODY_PLUS_MODEL_ID, CONF_MODEL_ID
+
+    from .conftest import WBS05_ADDRESS, WBS05_UUID
+
+    entry = MockConfigEntry(
+        domain=DOMAIN, title="Body+",
+        data={"address": WBS05_ADDRESS, CONF_KL: TEST_KL, CONF_MODEL_ID: BODY_PLUS_MODEL_ID},
+    )
+    coordinator = WithingsScaleCoordinator(hass, entry)
+    info = service_info(name="Body+ 32", address=WBS05_ADDRESS, uuid=WBS05_UUID)
+    with (
+        patch("custom_components.withings_local.coordinator.establish_connection") as connect,
+        patch("custom_components.withings_local.coordinator.read_measurements") as read,
+    ):
+        assert not coordinator._needs_poll(info, None)  # noqa: SLF001
+        assert not coordinator._needs_poll(info, 1000)  # noqa: SLF001
+        with pytest.raises(RuntimeError, match="incoming Classic RFCOMM"):
+            await coordinator._async_sync(info)  # noqa: SLF001
+    connect.assert_not_called()
+    read.assert_not_called()
+
+
+def test_wbs05_setup_mode_uses_zero_tail_uuid() -> None:
+    from custom_components.withings_local.const import BODY_PLUS_MODEL_ID
+    from custom_components.withings_local.coordinator import is_setup_mode
+
+    from .conftest import WBS05_SETUP_UUID, WBS05_UUID
+
+    assert is_setup_mode(service_info(name="Body+", uuid=WBS05_SETUP_UUID), BODY_PLUS_MODEL_ID)
+    assert not is_setup_mode(service_info(name="Body+ 32", uuid=WBS05_UUID), BODY_PLUS_MODEL_ID)
+
+
 def test_setup_mode_detected_despite_merged_weigh_in_data() -> None:
     from custom_components.withings_local.coordinator import is_setup_mode
 

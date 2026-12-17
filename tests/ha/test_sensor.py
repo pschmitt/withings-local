@@ -1,13 +1,14 @@
 from datetime import UTC, datetime
 from unittest.mock import AsyncMock, patch
 
+import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
-from custom_components.withings_local.const import BODY_MODEL_ID, CONF_KL, CONF_MODEL_ID, CONF_USERS, DOMAIN, OPT_KNOWN_USERS
+from custom_components.withings_local.const import BODY_MODEL_ID, BODY_PLUS_MODEL_ID, CONF_KL, CONF_MODEL_ID, CONF_USERS, DOMAIN, OPT_KNOWN_USERS
 from custom_components.withings_local.coordinator import ScaleData, WeighIn
 
 from .conftest import ADDRESS, TEST_KL, service_info
@@ -78,13 +79,14 @@ async def test_guest_gets_weight_only_and_isnt_numbered(hass: HomeAssistant, moc
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
-async def test_body_only_creates_supported_weight_sensors(hass: HomeAssistant, mock_bluetooth) -> None:
+@pytest.mark.parametrize("model_id", [BODY_PLUS_MODEL_ID, BODY_MODEL_ID])
+async def test_body_only_creates_supported_weight_sensors(hass: HomeAssistant, mock_bluetooth, model_id: int) -> None:
     with patch("custom_components.withings_local.coordinator.Wbs06RfcommServer") as factory:
         factory.return_value.start = AsyncMock()
         factory.return_value.stop = AsyncMock()
         factory.return_value.remove = AsyncMock()
         factory.return_value.addresses = set()
-        entry = await _setup(hass, data={CONF_MODEL_ID: BODY_MODEL_ID})
+        entry = await _setup(hass, data={CONF_MODEL_ID: model_id})
         when = datetime(2026, 1, 2, tzinfo=UTC)
         _sync(entry, {ALICE: WeighIn(when, {"weight": 71.5})}, battery=96)
         await hass.async_block_till_done()

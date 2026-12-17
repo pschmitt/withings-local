@@ -50,9 +50,9 @@ def post(url: str, params: dict) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--model", type=int, choices=(7, account.BODY_SMART_MODEL, 18),
+        "--model", type=int, choices=(5, 7, account.BODY_SMART_MODEL, 18),
         default=account.BODY_SMART_MODEL,
-        help="Withings model ID: 7 = Body (WBS06), 16 = Body Smart (WBS13; default), 18 = Body Comp (WBS12)",
+        help="Withings model ID: 5 = Body+ (WBS05), 7 = Body (WBS06), 16 = Body Smart (WBS13; default), 18 = Body Comp (WBS12)",
     )
     args = parser.parse_args()
     print("Withings login (sent only to Withings over HTTPS; nothing is stored).")

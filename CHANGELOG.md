@@ -4,6 +4,10 @@ Notable changes to the Withings Local integration. Versions follow [semantic ver
 
 ## [Unreleased]
 
+### Added
+- **Support for Body+ (WBS05, also sold as Nokia Body+).** It uses the same incoming Bluetooth Classic RFCOMM transport as Body (WBS06), so it needs a local BR/EDR adapter on Linux. Sensors: weight and last weigh-in per user, battery and last sync. Like Body, it never sends the sync acknowledgement (SYNC_OK), so readings stay on the scale. Verified against the protocol on one scale; see [docs/wbs05.md](docs/wbs05.md).
+- `tools/fetch_kl.py --model 5` fetches a Body+'s key.
+
 ## [0.5.1] - 2026-12-02
 
 ### Changed

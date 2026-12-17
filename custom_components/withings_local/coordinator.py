@@ -28,8 +28,8 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     BODY_COMP_MODEL_ID,
-    BODY_MODEL_ID,
     BODY_SMART_MODEL_ID,
+    CLASSIC_MODEL_IDS,
     CONF_KL,
     CONF_MODEL_ID,
     DOMAIN,
@@ -163,8 +163,8 @@ class WithingsScaleCoordinator(ActiveBluetoothDataUpdateCoordinator[ScaleData]):
         self.data = ScaleData()
 
     async def async_start_classic(self) -> None:
-        """Share one native RFCOMM profile pair across all configured WBS06 scales."""
-        if self.model_id != BODY_MODEL_ID or self._classic_server is not None:
+        """Share one native RFCOMM profile pair across all configured WBS05/WBS06 scales."""
+        if self.model_id not in CLASSIC_MODEL_IDS or self._classic_server is not None:
             return
         data = self.hass.data.setdefault(DOMAIN, {})
         lock = data.setdefault(_CLASSIC_LOCK_KEY, asyncio.Lock())
@@ -259,8 +259,8 @@ class WithingsScaleCoordinator(ActiveBluetoothDataUpdateCoordinator[ScaleData]):
 
     @callback
     def _needs_poll(self, service_info: BluetoothServiceInfoBleak, seconds_since_last_poll: float | None) -> bool:
-        if self.model_id == BODY_MODEL_ID:
-            # WBS06 initiates Classic RFCOMM after weigh-ins.
+        if self.model_id in CLASSIC_MODEL_IDS:
+            # WBS05 and WBS06 initiate Classic RFCOMM after weigh-ins.
             # Do not race it with a BLE connection or trigger implicit SMP.
             return False
         new_data = has_new_data(service_info, self.model_id)
@@ -285,8 +285,8 @@ class WithingsScaleCoordinator(ActiveBluetoothDataUpdateCoordinator[ScaleData]):
         return new_data and due
 
     async def _async_sync(self, service_info: BluetoothServiceInfoBleak) -> ScaleData:
-        if self.model_id == BODY_MODEL_ID:
-            raise RuntimeError("WBS06 readings arrive through incoming Classic RFCOMM")
+        if self.model_id in CLASSIC_MODEL_IDS:
+            raise RuntimeError("WBS05/WBS06 readings arrive through incoming Classic RFCOMM")
         _LOGGER.info(
             "%s: weigh-in advertised, connecting via %s (rssi %s)", self.title, service_info.source, service_info.rssi
         )
